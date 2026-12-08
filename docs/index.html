@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nRF52840 BLE Sensor Node</title>
+<meta name="claude:search" content="Engineering case study of a small four-layer Bluetooth LE sensor node PCB with a bare nRF52840 chip, a PCB trace antenna, an IMU and an environmental sensor, powered from a LiPo cell with USB-C charging. Shows a 3D render, copper layer views, design decisions, specifications, layout statistics and the schematic.">
+<link rel="artifact-thumbnail" href="img/thumb.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE work: an engineer's case study, read by hiring clients
+   IDEA a component datasheet: front page with the part, key specs, then design notes
+   PICTURE the 3D board render on a soldermask-green field, then a layer viewer
+   COLOUR soldermask green ground band, white silk ink, copper accent, three domain colours
+   TYPE IBM Plex Sans 700 titles + Plex Sans text, Plex Mono for values and net names
+   LAYOUT title and summary across the top, render full width beneath, spec strip under it; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1512);--ink:light-dark(#14201b,#e8efeb);--mute:light-dark(#52625b,#9fb0a8);--rule:light-dark(#d7e0dc,#25332d);--panel:light-dark(#f2f6f4,#131e1a);--mask:#0e2e23;--mask2:#174535;--silk:#f4f7f2;--cu:light-dark(#b0621f,#e39a55);--mains:light-dark(#b3261e,#ff7a70);--field:light-dark(#9a6400,#f0b54a);--logic:light-dark(#1f7a55,#5fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);font-weight:700;margin-bottom:14px}
+h3{font-size:17px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9em}
+code{overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--mask);color:var(--silk);padding-bottom:0}
+.hero .top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px 48px;align-items:end}
+.hero p{color:#c9d8d0;font-size:17px;margin:0}
+.status{display:inline-flex;gap:8px;align-items:center;border:1px solid #3d6b59;border-radius:4px;padding:6px 10px;font-size:14px;color:#dfe9e3}
+.status i{width:8px;height:8px;border-radius:50%;background:#6fe0a8;flex:none}
+.render{margin:24px auto 0;max-width:100%;width:auto;max-height:min(48vh,600px);object-fit:contain;filter:drop-shadow(0 22px 30px rgba(0,0,0,.45))}
+.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));border-top:1px solid #2f5747;margin-top:8px}
+.specs div{padding:16px 12px 22px 0}
+.specs b{display:block;font-size:clamp(24px,3vw,32px);font-weight:700;color:#fff;white-space:nowrap}
+.specs span{font-size:14px;color:#b5c8bf}
+.toc{display:flex;gap:6px 22px;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding-block:14px}
+.toc a{color:var(--ink);text-decoration:none;font-size:15px;font-weight:600}
+.toc a:hover,.toc a:focus-visible{color:var(--cu);text-decoration:underline}
+@media(min-width:900px){.toc{position:sticky;top:0;background:var(--bg);z-index:5}}
+html{scroll-padding-top:72px}
+.lead{font-size:18px}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 10px minmax(0,1.6fr) 10px minmax(0,1fr);gap:0 14px;margin-top:20px}
+.zone{border-radius:8px;padding:14px;display:grid;gap:10px;align-content:start}
+.zone>h3{font-size:15px;margin:0}
+.z-field{background:color-mix(in srgb,var(--field) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--field) 45%,transparent)}
+.z-logic{background:color-mix(in srgb,var(--logic) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--logic) 45%,transparent)}
+.z-mains{background:color-mix(in srgb,var(--mains) 10%,var(--bg));border:1px solid color-mix(in srgb,var(--mains) 45%,transparent)}
+.barrier{background:repeating-linear-gradient(180deg,var(--ink) 0 8px,transparent 8px 14px);width:3px;justify-self:center;opacity:.55}
+.blk{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;font-size:14px;line-height:1.4}
+.blk b{display:block;font-size:15px}
+.blk span{color:var(--mute)}
+.logic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chain{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.chain .blk{flex:1 1 7em}
+.chain em{font-style:normal;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mute);margin-top:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.viewer{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--mask);color:#fff;border-color:var(--mask)}
+.tabs button:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.stage{background:var(--mask);border-radius:8px;aspect-ratio:1.15;display:grid;place-items:center;padding:14px;overflow:hidden}
+.stage img{width:100%;height:100%;object-fit:contain}
+.cap{font-size:14px;color:var(--mute);margin-top:10px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px 36px}
+.note{border-top:2px solid var(--ink);padding-top:12px}
+.note.m{border-color:var(--mains)}.note.f{border-color:var(--field)}.note.l{border-color:var(--logic)}
+.note ul{margin:6px 0 0;padding-left:18px}
+.note li{margin-bottom:5px}
+.tag{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.alt{background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td:first-child{font-weight:600;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px}
+.bars div{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;margin-bottom:6px}
+.bars s{display:block;height:14px;background:var(--cu);border-radius:2px;text-decoration:none}
+.bars b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.drc{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin:14px 0}
+.drc div{background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:12px}
+.drc b{font-size:28px;display:block;line-height:1.1}
+.drc span{font-size:14px;color:var(--mute)}
+.sch{background:#fff;border-radius:8px;border:1px solid var(--rule);padding:10px;overflow-x:auto}
+.sch img{min-width:760px;width:100%}
+.sch a{color:#1f4b8e}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+a{color:var(--cu)}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr);gap:12px}.barrier{width:auto;height:3px;background:repeating-linear-gradient(90deg,var(--ink) 0 8px,transparent 8px 14px);justify-self:stretch}.viewer,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hero .top{grid-template-columns:minmax(0,1fr)}.logic-grid{grid-template-columns:minmax(0,1fr)}table{font-size:14px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0}}
+@media(prefers-reduced-motion:no-preference){.stage img{transition:opacity .25s}}
+
+footer a{color:var(--cu)}
+.hero .by{font-size:15px;color:#b5c8bf;margin-top:10px}
+
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>nRF52840 BLE sensor node</h1>
+        <p class="by">Nicolas Ramos · PCB design and embedded systems</p>
+      </div>
+      <div>
+        <p>A 26 × 35 mm Bluetooth LE sensor node for wearables and smart-agriculture probes. It uses the bare nRF52840 chip with a PCB trace antenna, an IMU and an environmental sensor, and runs from a LiPo cell charged over USB-C. Designed from schematic to fabrication files in KiCad 9.</p>
+        <p style="margin-top:14px"><span class="status"><i></i>Design complete, DRC-clean, fabrication files released. Prototype not yet built.</span></p>
+      </div>
+    </div>
+    <img class="render" src="img/board-3d.webp" alt="3D render of the sensor node: meandered PCB antenna along the top edge, the nRF52840 chip in the centre, debug header top right, USB-C and battery connector along the bottom">
+    <div class="specs"><div><b>26 × 35 mm</b><span>board outline</span></div><div><b>4 layers</b><span>FR-4, 1.6 mm</span></div><div><b>48 parts</b><span>all on the top side</span></div><div><b>aQFN-73</b><span>bare nRF52840, 0.5 mm pitch</span></div><div><b>0 errors</b><span>unrouted nets and schematic parity</span></div></div>
+  </div>
+</header>
+
+<nav class="band toc" style="padding-block:14px" aria-label="Sections">
+  <div class="wrap" style="display:flex;gap:6px 22px;flex-wrap:wrap">
+    <a href="#architecture">Architecture</a><a href="#board">Board views</a><a href="#decisions">Design decisions</a><a href="#specs">Specifications</a><a href="#layout">Layout data</a><a href="#outputs">Deliverables</a><a href="#schematic">Schematic</a>
+  </div>
+</nav>
+
+<section class="band" id="architecture">
+  <div class="wrap">
+    <h2>A bare radio chip on a fingertip-size board</h2>
+    <p class="lead">Using the nRF52840 chip itself, not a module, keeps the board small and cheap in volume. It also means the board carries the whole radio design: crystals, DC/DC inductors, the matching network and the antenna.</p>
+    <div class="flow"><div class="zone z-field"><h3 style="color:var(--field)">Power</h3><div class="blk"><b>USB-C</b><span>5.1 kΩ CC, VBUS to charger and nRF USB</span></div><div class="blk"><b>MCP73831</b><span>≈210 mA LiPo charge, status LED</span></div><div class="blk"><b>1S LiPo</b><span>JST PH connector</span></div><div class="blk"><b>AP2112K</b><span>3.3 V LDO, 3.3 V plane on layer 3</span></div></div><div class="barrier" aria-hidden="true"></div><div class="zone z-logic"><h3 style="color:var(--logic)">nRF52840</h3><div class="chain"><div class="blk"><b>nRF52840 aQFN-73</b><span>BLE 5, Thread, Zigbee, USB</span></div><em>→</em><div class="blk"><b>DC/DC</b><span>10 µH + 15 nH on DCC</span></div></div><div class="blk"><b>Crystals</b><span>32 MHz + 32.768 kHz</span></div><div class="blk"><b>Debug</b><span>10-pin Cortex SWD header, reset button</span></div></div><div class="barrier" aria-hidden="true"></div><div class="zone z-mains"><h3 style="color:var(--mains)">Sensors and RF</h3><div class="blk"><b>MPU-6050</b><span>6-axis IMU, I²C 0x68</span></div><div class="blk"><b>BME280</b><span>temperature, humidity, pressure, I²C 0x76</span></div><div class="blk"><b>PCB antenna</b><span>TI SWRA117D inverted-F + L-match</span></div></div></div><div class="legend"><span><i style="background:var(--field)"></i>Power and charging</span><span><i style="background:var(--logic)"></i>SoC and clocks</span><span><i style="background:var(--mains)"></i>Sensors and RF</span></div>
+  </div>
+</section>
+
+<section class="band alt" id="board">
+  <div class="wrap viewer">
+    <div>
+      <div class="tabs" role="tablist" aria-label="Board view">
+        <button role="tab" aria-selected="true">3D top</button>
+        <button role="tab" aria-selected="false">3D bottom</button>
+        <button role="tab" aria-selected="false">Top copper</button>
+        <button role="tab" aria-selected="false">Bottom copper</button>
+      </div>
+      <div class="stage"><img id="view" src="img/board-top.webp" alt="Top view of the board"></div>
+      <p class="cap" id="cap"></p>
+    </div>
+    <div>
+      <h2>Antenna on top, clear on every layer</h2>
+      <p>The inverted-F antenna runs along the top edge. A rule area keeps copper off all four layers beneath it, and the ground plane starts right at the feed point. The antenna's shorting stub ties into that plane through its via.</p><p>The nRF52840 sits in the centre with its decoupling and both crystals tight around it. The sensors share the I²C bus on the left, and the USB-C, charger and battery connector take the bottom edge.</p><p>Layer 2 is solid ground and layer 3 is the 3.3 V plane, which keeps the 0.127 mm fanout of the 0.5 mm-pitch aQFN short and clean.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="decisions">
+  <div class="wrap">
+    <h2>Design decisions</h2>
+    <div class="notes"><div class="note m"><div class="tag">RF</div><h3>Antenna and matching</h3><ul><li>TI SWRA117D inverted-F antenna, with no copper under it on any layer.</li><li>L-match (3.9 nH series, 1 pF shunt) and a 100 pF DC block between the ANT pin and the antenna, so it can be tuned on the first prototype.</li><li>The antenna's shorting via connects to the ground plane.</li></ul></div><div class="note l"><div class="tag">nRF52840</div><h3>Nordic reference circuit</h3><ul><li>32 MHz crystal with 12 pF loads, and a 32.768 kHz crystal for the low-power RTC.</li><li>10 µH + 15 nH on DCC, so firmware can enable the DC/DC regulator and cut radio current.</li><li>VDD and VDDH tied to 3.3 V (normal-voltage mode); 100 nF and 4.7 µF decoupling at the package.</li><li>USB D± through 27 Ω for DFU or a CDC console.</li></ul></div><div class="note f"><div class="tag">Power</div><h3>USB-C charging</h3><ul><li>MCP73831 at about 210 mA (4.7 kΩ PROG) with a charge-status LED.</li><li>5.1 kΩ CC pull-downs, so any USB-C charger supplies 5 V.</li></ul></div><div class="note l"><div class="tag">Next revision</div><h3>Where the sleep current goes</h3><ul><li>The AP2112K's 55 µA quiescent current dominates sleep; a 25 nA LDO such as the TPS7A02 would fix that.</li><li>The MPU-6050 is not recommended for new designs; an ICM-42670-P or LSM6DSO would cut IMU current and allow wake-on-motion.</li><li>Use a LiPo with built-in protection: the board has no separate cell protection.</li></ul></div></div>
+  </div>
+</section>
+
+<section class="band alt" id="specs">
+  <div class="wrap two">
+    <div>
+      <h2>Specifications</h2>
+      <table class="stack"><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody><tr><td>SoC</td><td>nRF52840, aQFN-73: Bluetooth 5 LE, 2 Mbps and Coded PHY, Thread / Zigbee, USB</td></tr><tr><td>Antenna</td><td>TI SWRA117D PCB inverted-F, 2.4 GHz</td></tr><tr><td>Sensors</td><td>MPU-6050 accelerometer + gyroscope; BME280 temperature, humidity, pressure</td></tr><tr><td>Battery</td><td>1S LiPo, JST PH 2.0 mm</td></tr><tr><td>Charging</td><td>USB-C 5 V, MCP73831 at about 210 mA</td></tr><tr><td>Regulator</td><td>AP2112K-3.3 LDO</td></tr><tr><td>Debug</td><td>10-pin 1.27 mm Cortex SWD header, reset button</td></tr><tr><td>Mechanical</td><td>25.8 × 35.2 mm, all parts on the top side</td></tr></tbody></table>
+    </div>
+    <div id="layout">
+      <h2>Layout data</h2>
+      <table><tbody><tr><td>Track segments</td><td class="mono">306</td></tr><tr><td>Total track length</td><td class="mono">397 mm (310 top, 88 bottom)</td></tr><tr><td>Vias</td><td class="mono">62 (54 × 0.6/0.3, 8 × 0.3/0.15)</td></tr><tr><td>Track widths</td><td class="mono">0.1 mm (aQFN escape) to 0.4 mm (power)</td></tr><tr><td>Planes</td><td class="mono">GND on layer 2, 3.3 V on layer 3</td></tr></tbody></table>
+      <h3 style="margin-top:22px">Track segments by width</h3>
+      <div class="bars" id="bars"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="outputs">
+  <div class="wrap two">
+    <div>
+      <h2>Ready to order</h2>
+      <p>The release package is generated straight from the KiCad project. Any common PCB house can build and assemble from it.</p>
+      <table><tbody><tr><td>Gerber X2</td><td>Copper on all four layers, plus mask, paste and silkscreen on both sides and the board outline</td></tr><tr><td>Drill</td><td>Excellon, plated and non-plated holes in separate files</td></tr><tr><td>BOM</td><td>CSV grouped by value and footprint: 29 lines, 48 parts</td></tr><tr><td>Pick and place</td><td>CSV, top side</td></tr><tr><td>Assembly drawing</td><td>PDF of the top side with reference designators</td></tr></tbody></table>
+    </div>
+    <div>
+      <h2>Design rule check</h2>
+      <div class="drc"><div><b>0</b><span>unrouted connections</span></div><div><b>0</b><span>schematic-to-board mismatches</span></div><div><b>2</b><span>warnings, both reviewed</span></div></div>
+      <p>Both warnings are the USB-C connector outline, which overhangs the board edge on purpose.</p><p>Next step: build a prototype, tune the antenna match with a VNA, then measure sleep and advertising current.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="schematic">
+  <div class="wrap">
+    <h2>Schematic</h2>
+    <p>Drawn in KiCad 9. Scroll sideways on small screens, or <a href="img/schematic.svg" target="_blank" rel="noopener">open it full size</a>.</p>
+    <div class="sch"><img src="img/schematic.svg" alt="Full schematic of the nRF52840 BLE Sensor Node" loading="lazy"></div>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:24px">
+  <div class="wrap">Designed by Nicolas Ramos in KiCad 9.0, December 2026. Source files, Gerbers and BOM: <a href="https://github.com/nicojramos/nrf52840-ble-sensor-node">github.com/nicojramos/nrf52840-ble-sensor-node</a>. Renders and copper plots are exported from the released board file.</div>
+</footer>
+
+<script>
+{
+  const views = [["img/board-top.webp", "Top side, 3D render. Antenna along the top edge, nRF52840 in the centre, USB-C and battery at the bottom."], ["img/board-bottom.webp", "Bottom side, 3D render."], ["img/copper-top.svg", "Top copper. Fine fanout around the nRF52840 and the RF path to the antenna."], ["img/copper-bottom.svg", "Bottom copper."]];
+  const tabs = [...document.querySelectorAll('.tabs button')];
+  const img = document.getElementById('view'), cap = document.getElementById('cap');
+  const show = i => {
+    tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
+    img.src = views[i][0]; img.alt = views[i][1]; cap.textContent = views[i][1];
+  };
+  tabs.forEach((t, i) => t.addEventListener('click', () => show(i)));
+  document.querySelector('.tabs').addEventListener('keydown', e => {
+    const i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const n = (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      show(n); tabs[n].focus(); e.preventDefault();
+    }
+  });
+  show(0);
+  const widths = [[0.1, 53], [0.127, 98], [0.15, 83], [0.18, 13], [0.2, 16], [0.25, 1], [0.3, 2], [0.35, 5], [0.4, 35]];
+  const max = Math.max(...widths.map(w => w[1]));
+  document.getElementById('bars').innerHTML = widths.map(([w, n]) =>
+    `<div><span class="mono">${w.toFixed(w < 0.15 ? 3 : 2)} mm</span><s style="width:${Math.max(1.5, n / max * 100)}%"></s><b>${n}</b></div>`).join('');
+}
+</script>
+</body>
+</html>
